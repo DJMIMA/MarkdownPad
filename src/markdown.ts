@@ -49,22 +49,33 @@ renderer.core.ruler.after("inline", "markdownpad-task-lists", (state) => {
 });
 
 // Image paths are resolved like in the editor (relative to the file), since
-// the print window has no notion of the document's folder.
+// the print window has no notion of the document's folder. An image that
+// cannot be shown prints its alt text (or its source) instead of a
+// broken-image icon, like the editor.
 const defaultImageRule = renderer.renderer.rules.image;
+
+function unavailableImageHtml(alt: string, source: string) {
+  return `<span class="image-unavailable" title="${escapeHtml(
+    `画像を表示できません: ${source}`,
+  )}">${escapeHtml(alt || source)}</span>`;
+}
 
 renderer.renderer.rules.image = (tokens, index, options, env, self) => {
   const token = tokens[index];
   const source = token.attrGet("src");
   const resolveImage = (env as { resolveImage?: ImageResolver } | undefined)?.resolveImage;
 
-  if (source && resolveImage) {
-    const resolved = resolveImage(String(source));
+  if (resolveImage) {
+    const resolved = source ? resolveImage(String(source)) : null;
 
-    if (resolved) {
-      token.attrSet("src", resolved);
-    } else {
-      token.attrSet("src", "");
+    if (!resolved) {
+      return unavailableImageHtml(
+        self.renderInlineAsText(token.children ?? [], options, env),
+        String(source ?? ""),
+      );
     }
+
+    token.attrSet("src", resolved);
   }
 
   return defaultImageRule
@@ -168,6 +179,11 @@ const printStyles = `
     max-width: 100%;
   }
 
+  .markdown-print-document .image-unavailable {
+    color: #6b6b6b;
+    font-size: 0.86em;
+  }
+
   @page {
     margin: 18mm;
   }
@@ -233,11 +249,49 @@ export function markdownToSafeHtml(
     return htmlFreeRenderer.render(markdown, { resolveImage });
   }
 
-  return DOMPurify.sanitize(renderer.render(markdown, { resolveImage }), {
+  // Markdown images are left as written here and resolved below together
+  // with raw HTML <img>, so both follow the same rules.
+  const sanitized = DOMPurify.sanitize(renderer.render(markdown), {
     USE_PROFILES: {
       html: true,
     },
   });
+
+  return resolveImage ? resolveHtmlImages(sanitized, resolveImage) : sanitized;
+}
+
+/**
+ * Resolves every <img> in sanitized HTML like a Markdown image, and turns
+ * those that cannot be shown into their alt text (or source). The HTML is
+ * parsed in an inert template, so nothing loads while this runs.
+ */
+function resolveHtmlImages(html: string, resolveImage: ImageResolver) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const content = template.content;
+
+  // srcset would load other files than the resolved src.
+  content.querySelectorAll("picture source").forEach((source) => source.remove());
+
+  content.querySelectorAll("img").forEach((image) => {
+    const source = image.getAttribute("src") ?? "";
+    const resolved = source ? resolveImage(source) : null;
+    image.removeAttribute("srcset");
+    image.removeAttribute("sizes");
+
+    if (resolved) {
+      image.setAttribute("src", resolved);
+      return;
+    }
+
+    const placeholder = content.ownerDocument.createElement("span");
+    placeholder.className = "image-unavailable";
+    placeholder.title = `画像を表示できません: ${source}`;
+    placeholder.textContent = image.getAttribute("alt") || source;
+    image.replaceWith(placeholder);
+  });
+
+  return template.innerHTML;
 }
 
 export function markdownPrintDocument(

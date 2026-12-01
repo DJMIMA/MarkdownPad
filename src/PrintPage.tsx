@@ -10,22 +10,30 @@ function currentPrintDocumentId() {
   return searchParams.get("print");
 }
 
-function waitForImages(container: HTMLElement) {
-  const pendingImages = Array.from(container.querySelectorAll("img")).filter(
-    (image) => !image.complete,
-  );
+// An image that fails to load prints its alt text (or its source) instead of
+// a broken-image icon, like the editor and like images that cannot be
+// resolved at all (see markdown.ts).
+function replaceBrokenImage(image: HTMLImageElement) {
+  const source = image.getAttribute("src") ?? "";
+  const placeholder = document.createElement("span");
+  placeholder.className = "image-unavailable";
+  placeholder.title = `画像を表示できません: ${source}`;
+  placeholder.textContent = image.getAttribute("alt") || source;
+  image.replaceWith(placeholder);
+}
 
-  if (pendingImages.length === 0) {
+function waitForImages(container: HTMLElement) {
+  const images = Array.from(container.querySelectorAll("img"));
+
+  if (images.length === 0) {
     return Promise.resolve();
   }
 
+  // decode() settles for images that already finished loading too, and
+  // rejects for those that failed.
   const loaded = Promise.all(
-    pendingImages.map(
-      (image) =>
-        new Promise<void>((resolve) => {
-          image.addEventListener("load", () => resolve(), { once: true });
-          image.addEventListener("error", () => resolve(), { once: true });
-        }),
+    images.map((image) =>
+      image.decode().catch(() => replaceBrokenImage(image)),
     ),
   );
   const timeout = new Promise<void>((resolve) => {

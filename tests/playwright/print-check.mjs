@@ -17,6 +17,10 @@ Visit https://example.com and [site](https://example.com).
 <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" onerror="window.__xss = 1">
 <script>window.__xss = 2</script>
 <iframe src="about:blank"></iframe>
+
+![代替テキスト](missing/cat.png) ![](missing/dog.png)
+
+<img src="javascript:alert(1)" alt="生 HTML の代替"> <img src="missing/raw.png">
 `;
 
 async function run() {
@@ -157,6 +161,31 @@ async function run() {
       onerror: null,
       taskBoxes: ["☑", "☐"],
     });
+
+    // Images that cannot be shown (Markdown or raw HTML, unresolvable or
+    // failing to load) print their alt text or source, not a broken icon.
+    const missingImages = await printPage.evaluate(() => ({
+      placeholders: [
+        ...document.querySelectorAll(".markdown-print-document .image-unavailable"),
+      ].map((placeholder) => placeholder.textContent),
+      brokenImages: [...document.querySelectorAll(".markdown-print-document img")].filter(
+        (image) => image.complete && image.naturalWidth === 0,
+      ).length,
+    }));
+    assert.deepEqual(missingImages.brokenImages, 0);
+    for (const text of ["代替テキスト", "missing/dog.png", "生 HTML の代替", "missing/raw.png"]) {
+      assert.ok(
+        missingImages.placeholders.includes(text),
+        `${text} in ${JSON.stringify(missingImages.placeholders)}`,
+      );
+    }
+
+    // Failed image loads are expected above; only other problems count.
+    consoleErrors.splice(
+      0,
+      consoleErrors.length,
+      ...consoleErrors.filter((message) => !/Failed to load resource/.test(message)),
+    );
     assert.deepEqual(consoleErrors, []);
 
     console.log(JSON.stringify(metrics, null, 2));
