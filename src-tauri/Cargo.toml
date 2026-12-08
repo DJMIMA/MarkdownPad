@@ -24,7 +24,7 @@ tauri-plugin-single-instance = "2"
 
 # The GTK that Tauri itself runs on (same version), for the file dialogs.
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
+gtk = "0.19"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = [
