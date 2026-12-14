@@ -8,6 +8,10 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-14
+
+やり直しのショートカットと、印刷での画像の表示を直したリリースです。
+
 ### 修正
 
 - Windows で `Ctrl+Shift+Z` によるやり直し（Redo）が効かなかった問題を
@@ -98,7 +102,8 @@ Linux 向けの機能を加えたリリースです。配布する Windows 版�
   使っていたウインドウの新しいタブで開く。
 - アプリのアイコン。
 
-[Unreleased]: https://github.com/DJMIMA/MarkdownPad/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/DJMIMA/MarkdownPad/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/DJMIMA/MarkdownPad/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/DJMIMA/MarkdownPad/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/DJMIMA/MarkdownPad/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DJMIMA/MarkdownPad/compare/v0.1.1...v0.2.0
